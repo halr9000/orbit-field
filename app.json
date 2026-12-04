@@ -1,0 +1,52 @@
+{
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Orbit Field",
+  "short_name": "Orbit Field",
+  "id": "dev.orbitfield.app",
+  "start_url": "/",
+  "display": "standalone",
+  "app": {
+    "id": "dev.orbitfield.app",
+    "name": "Orbit Field"
+  },
+  "host": {
+    "web": {},
+    "android": {
+      "optimize": "speed"
+    },
+    "ios": {
+      "deviceFamily": [
+        "iphone",
+        "ipad"
+      ]
+    },
+    "windows": {
+      "window": {
+        "width": 1280,
+        "height": 850,
+        "minWidth": 320,
+        "minHeight": 400
+      }
+    }
+  },
+  "deploy": {
+    "store": {
+      "web": "0"
+    }
+  },
+  "description": "Explore six fractal families in an interactive canvas.",
+  "background_color": "#16111e",
+  "theme_color": "#16111e",
+  "icons": [
+    {
+      "src": "assets/icon.png",
+      "sizes": "1024x1024",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/favicon.png",
+      "sizes": "48x48"
+    }
+  ],
+  "userInterfaceStyle": "dark"
+}

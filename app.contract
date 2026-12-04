@@ -1,0 +1,675 @@
+routes nav
+  home "/" render=build
+
+font "Geist"
+  100 900 = "assets/Geist.ttf"
+font "Instrument Serif"
+  400 = "assets/InstrumentSerif.ttf"
+
+shape Viewport
+  prefersReducedMotion: bool
+  pointer: string
+
+shape Study
+  name: string
+  title: string
+  image: string
+  x: number
+  y: number
+  span: number
+  palette: number
+
+shape Palette
+  name: string
+  dark: string
+  mid: string
+  light: string
+
+shape Export
+  path: string
+  filename: string
+  video: bool
+  error: string
+
+shape Scene
+  study: number
+  x: number
+  y: number
+  span: number
+  palette: number
+  viewCos: number
+  viewSin: number
+  phase: number
+
+shape Point
+  x: number
+  y: number
+
+shape Contact
+  id: number
+  kind: string
+  position: Point
+  applied: Point
+
+shape Tap
+  kind: string
+  position: Point
+  time: number
+
+fn difference(a: Point, b: Point): Point = Point(x=a.x - b.x, y=a.y - b.y)
+fn midpoint(a: Point, b: Point): Point = Point(x=(a.x + b.x) / 2, y=(a.y + b.y) / 2)
+fn lengthSquared(p: Point): number = p.x * p.x + p.y * p.y
+
+fn contactMoved(c: Contact): bool = lengthSquared(difference(c.position, c.applied)) >= 36
+fn hasContact(contacts: Contact[], id: number): bool = contacts.map(c => c.id).includes(id)
+fn placeContact(contacts: Contact[], id: number, point: Point): Contact[] = contacts.map(c => c.id == id ? Contact(id=c.id, kind=c.kind, position=point, applied=c.applied) : c)
+fn rebaseContacts(contacts: Contact[]): Contact[] = contacts.map(c => Contact(id=c.id, kind=c.kind, position=c.position, applied=c.position))
+
+// Normalizing by the largest component puts the squared length in [1, 2].
+fn maxComponent(p: Point): number = max(max(p.x, -p.x), max(p.y, -p.y))
+fn rootStep(value: number, estimate: number): number = (estimate + value / estimate) / 2
+fn unitLength(value: number): number = rootStep(value, rootStep(value, rootStep(value, rootStep(value, 1.5))))
+fn distance(p: Point): number = maxComponent(p) == 0 ? 0 : maxComponent(p) * unitLength(lengthSquared(p) / (maxComponent(p) * maxComponent(p)))
+
+keyframes reveal
+  from opacity=0 translate="0px -5px"
+  to opacity=1 translate="0px 0px"
+
+style Tool
+  appearance="none"
+  display="flex"
+  flex-direction="row"
+  justify-content="center"
+  align-items="center"
+  flex-shrink=0
+  min-width=48
+  min-height=48
+  gap=8
+  padding-left=10
+  padding-right=10
+  border-width=0
+  border-radius=9
+  background-color="transparent"
+  color="#efe9f7"
+  cursor="pointer"
+  :hover
+    box-shadow="inset 0px 0px 0px 1px #e8cafc70"
+  :focus-visible
+    box-shadow="inset 0px 0px 0px 2px #d6abfb"
+  :disabled
+    opacity=0.35
+  @media (max-width: 699px)
+    padding-left=0
+    padding-right=0
+
+style StudyTile
+  appearance="none"
+  display="flex"
+  flex-direction="column"
+  align-items="stretch"
+  justify-content="start"
+  min-width=0
+  flex=1
+  padding=4
+  gap=5
+  border-width=1
+  border-style="solid"
+  border-radius=10
+  color="#e1d5ec"
+  cursor="pointer"
+  :hover
+    background-color="#30223c"
+  :focus-visible
+    box-shadow="inset 0px 0px 0px 2px #d6abfb"
+  @media (max-width: 699px)
+    flex="none"
+    width="max(86px, 5.375rem)"
+
+style PaletteRow
+  appearance="none"
+  display="flex"
+  flex-direction="row"
+  align-items="center"
+  gap=11
+  min-height=48
+  padding-left=9
+  padding-right=9
+  border-radius=7
+  border-width=0
+  color="#efe9f7"
+  cursor="pointer"
+  :hover
+    background-color="#30253e"
+  :focus-visible
+    box-shadow="inset 0px 0px 0px 2px #d6abfb"
+
+style Header
+  height=73
+  padding-left=28
+  padding-right=28
+  @media (max-width: 699px)
+    height=64
+    padding-left=12
+    padding-right=12
+
+style HeaderTools
+  gap=8
+  @media (max-width: 699px)
+    gap=4
+
+style Brand
+  min-width=0
+  overflow="hidden"
+  text-overflow="ellipsis"
+  font-size="min(1.3125rem, 36px)"
+  @media (max-width: 699px)
+    font-size="min(1.0625rem, 30px)"
+
+style Mark
+  width=33
+  height=33
+  @media (max-width: 699px)
+    width=28
+    height=28
+
+style WideLabel
+  @media (max-width: 699px)
+    display="none"
+
+style Field
+  margin-left=28
+  margin-right=28
+  border-radius=16
+  @media (max-width: 699px)
+    margin-left=12
+    margin-right=12
+    border-radius=12
+
+style FieldLabel
+  max-width="84%"
+  top=21
+  left=25
+  @media (max-width: 699px)
+    top=14
+    left=16
+
+style FieldTitle
+  font-size="min(2.4375rem, 62px)"
+  @media (max-width: 699px)
+    font-size="min(1.8125rem, 46px)"
+
+style ZoomControls
+  right=15
+  @media (max-width: 699px)
+    right=8
+
+style Coordinates
+  max-width="calc(100% - 24px)"
+  bottom=15
+  left=15
+  @media (max-width: 699px)
+    bottom=10
+    left=10
+
+style ExportPanel
+  left="auto"
+  @media (max-width: 699px)
+    left=12
+
+style Library
+  padding-left=28
+  padding-right=28
+  padding-top=13
+  padding-bottom=13
+  gap=8
+  @media (max-width: 699px)
+    padding-left=12
+    padding-right=12
+    padding-top=9
+    padding-bottom=8
+    gap=5
+
+style StripScroll
+  height="calc(42px + 2.125rem)"
+  @media (max-width: 699px)
+    height="calc(36px + 1.875rem)"
+
+style Strip
+  gap=9
+  width="100%"
+  @media (max-width: 699px)
+    gap=7
+    width="max-content"
+
+style Thumbnail
+  height=43
+  @media (max-width: 699px)
+    height=32
+
+style StudyName
+  font-size="0.75rem"
+  @media (max-width: 699px)
+    font-size="0.625rem"
+
+component OrbitField
+  resource viewport = exactViewport() as shape Viewport
+  derive studies = [
+    Study(name="Julia", title="Julia set", image="assets/julia.png", x=0.02, y=0.025, span=1.84, palette=0),
+    Study(name="Mandelbrot", title="Mandelbrot set", image="assets/mandelbrot.png", x=-0.64, y=0, span=2.55, palette=1),
+    Study(name="Burning Ship", title="Burning Ship", image="assets/ship.png", x=-1.754, y=-0.035, span=0.136, palette=2),
+    Study(name="Newton", title="Newton fractal", image="assets/newton.png", x=-0.08, y=0.01, span=2.1, palette=0),
+    Study(name="Tricorn", title="Tricorn set", image="assets/tricorn.png", x=-0.22, y=0, span=2.9, palette=3),
+    Study(name="Phoenix", title="Phoenix fractal", image="assets/phoenix.png", x=0, y=0, span=4.1, palette=1)
+  ]
+  derive palettes = [
+    Palette(name="Ember", dark="#4d286e", mid="#a371cc", light="#ffb987"),
+    Palette(name="Tide", dark="#164b66", mid="#218d8d", light="#a7ebca"),
+    Palette(name="Cinder", dark="#652639", mid="#c66148", light="#ffd285"),
+    Palette(name="Iris", dark="#37306f", mid="#8274c9", light="#dcd1ff")
+  ]
+  state selection = 0
+  state palette = 0
+  state centerX = 0.02
+  state centerY = 0.025
+  state zoom = 1
+  state viewCos = 1
+  state viewSin = 0
+  state canvasWidth = 0
+  state canvasHeight = 0
+  state contacts: Contact[] = []
+  state gesturePending = false
+  state dragging = false
+  state tapStartedAt = 0
+  state lastTap: option<Tap> = none
+  state zoomAnimating = false
+  state zoomTarget = 1
+  state zoomTickAt = 0
+  state zoomAnchor = Point(x=0, y=0)
+  state paletteOpen = false
+  state exportReady = false
+  state saving = false
+  state colorsPlaying = false
+  state colorPhase = 0
+  state colorStartedAt = 0
+  state colorStartPhase = 0
+  derive selected = match studies.at(selection) { case some(study) => study, case none => Study(name="Julia", title="Julia set", image="assets/julia.png", x=0.02, y=0.025, span=1.84, palette=0) }
+  derive activePalette = match palettes.at(palette) { case some(item) => item, case none => Palette(name="Ember", dark="#4d286e", mid="#a371cc", light="#ffb987") }
+  derive span = selected.span / zoom
+  derive moving = dragging or zoomAnimating
+  derive colorCycleMs = 3000
+  derive scene = Scene(study=selection, x=centerX, y=centerY, span=span, palette=palette, viewCos=viewCos, viewSin=viewSin, phase=colorPhase)
+  derive units = span / max(1, min(canvasHeight, canvasWidth * 1.42))
+  derive bitmapScale = min(1.6, min(1600 / max(1, canvasWidth), 960 / max(1, canvasHeight)))
+  derive motion = viewport.prefersReducedMotion ? "none" : "reveal 160ms cubic-bezier(0.2, 0.75, 0.25, 1) both"
+  mutation media as shape Export then offerExport
+  derive exportResult = match media { case some(result) => result, case none => Export(path="", filename="", video=false, error="") }
+  task gestureFrame when gesturePending
+    every(frame, applyGesture)
+  task zoomFrame when zoomAnimating
+    every(frame, advanceZoom)
+  task colorCycle when colorsPlaying and not pending(media)
+    every(33, advanceColors)
+
+  action toggleColors
+    if colorsPlaying
+      colorsPlaying = false
+    else
+      colorStartedAt = performanceNow()
+      colorStartPhase = colorPhase
+      colorsPlaying = true
+
+  action advanceColors
+    let phase = colorStartPhase + (performanceNow() - colorStartedAt) / colorCycleMs
+    colorPhase = phase - floor(phase)
+
+  action resizeCanvas(w: number, h: number)
+    if w > 0 and h > 0
+      if canvasWidth > 0
+        cancelInteraction()
+      canvasWidth = w
+      canvasHeight = h
+
+  action cancelInteraction
+    contacts = []
+    gesturePending = false
+    dragging = false
+    lastTap = none
+    zoomAnimating = false
+
+  action resetView
+    cancelInteraction()
+    centerX = selected.x
+    centerY = selected.y
+    zoom = 1
+    viewCos = 1
+    viewSin = 0
+
+  action selectStudy(index: number)
+    let incoming = match studies.at(index) { case some(study) => study, case none => selected }
+    cancelInteraction()
+    selection = index
+    palette = incoming.palette
+    centerX = incoming.x
+    centerY = incoming.y
+    zoom = 1
+    viewCos = 1
+    viewSin = 0
+    paletteOpen = false
+
+  // Map the world point under the old screen position to the new one.
+  action moveView(old: Point, next: Point, factor: number, turnCos: number, turnSin: number)
+    let nextZoom = min(65536, max(0.25, zoom * factor))
+    let nextCos = viewCos * turnCos - viewSin * turnSin
+    let nextSin = viewSin * turnCos + viewCos * turnSin
+    let nextUnits = units * zoom / nextZoom
+    centerX = centerX + units * (old.x * viewCos + old.y * viewSin) - nextUnits * (next.x * nextCos + next.y * nextSin)
+    centerY = centerY + units * (old.x * viewSin - old.y * viewCos) - nextUnits * (next.x * nextSin - next.y * nextCos)
+    zoom = nextZoom
+    viewCos = nextCos
+    viewSin = nextSin
+
+  action panBy(dx: number, dy: number)
+    moveView(Point(x=0, y=0), Point(x=dx, y=dy), 1, 1, 0)
+
+  action zoomAt(factor: number, dx: number, dy: number)
+    zoomAnimating = false
+    let anchor = Point(x=dx, y=dy)
+    moveView(anchor, anchor, factor, 1, 0)
+
+  action animateZoom(factor: number, anchor: Point)
+    let base = zoomAnimating ? zoomTarget : zoom
+    let target = min(65536, max(0.25, base * factor))
+    if target == zoom
+      zoomAnimating = false
+    else if viewport.prefersReducedMotion
+      zoomAt(target / zoom, anchor.x, anchor.y)
+    else
+      if not zoomAnimating
+        zoomTickAt = performanceNow()
+      zoomTarget = target
+      zoomAnchor = anchor
+      zoomAnimating = true
+
+  action advanceZoom
+    let ratio = zoomTarget / zoom
+    if ratio > 0.995 and ratio < 1.005
+      moveView(zoomAnchor, zoomAnchor, ratio, 1, 0)
+      zoomAnimating = false
+    else
+      let now = performanceNow()
+      let elapsed = min(24, max(1, now - zoomTickAt))
+      zoomTickAt = now
+      moveView(zoomAnchor, zoomAnchor, 1 + (ratio - 1) * elapsed / (elapsed + 32), 1, 0)
+
+  action wheelZoom(event: WheelEvent)
+    preventDefault()
+    if contacts.length == 0 and event.deltaY != 0
+      let delta = event.deltaMode == 1 ? event.deltaY * 16 : (event.deltaMode == 2 ? event.deltaY * canvasHeight : event.deltaY)
+      let magnitude = 1 + min(0.8, max(delta, -delta) * 0.0025)
+      let anchor = Point(x=event.offsetX - canvasWidth / 2, y=event.offsetY - canvasHeight / 2)
+      animateZoom(delta < 0 ? magnitude : 1 / magnitude, anchor)
+
+  action beginContact(event: PointerEvent)
+    if event.button == 0 and contacts.length < 2 and not hasContact(contacts, event.pointerId)
+      // A mouse or pen holds one contact. A second finger starts a transform.
+      if contacts.length == 0 or (event.pointerType == "touch" and contacts.filter(c => c.kind == "touch").length == 1)
+        preventDefault()
+        zoomAnimating = false
+        if contacts.length == 0
+          tapStartedAt = performanceNow()
+        else
+          if gesturePending and (dragging or contacts.filter(c => contactMoved(c)).length > 0)
+            applySnapshot(contacts)
+          gesturePending = false
+          dragging = true
+          lastTap = none
+        let point = Point(x=event.offsetX, y=event.offsetY)
+        contacts = rebaseContacts(contacts).concat([Contact(id=event.pointerId, kind=event.pointerType, position=point, applied=point)])
+
+  action updateContact(event: PointerEvent)
+    if hasContact(contacts, event.pointerId)
+      contacts = placeContact(contacts, event.pointerId, Point(x=event.offsetX, y=event.offsetY))
+      gesturePending = true
+
+  action samplePair(a: Contact, b: Contact)
+    let before = difference(b.applied, a.applied)
+    let after = difference(b.position, a.position)
+    let oldCenter = midpoint(a.applied, b.applied)
+    let newCenter = midpoint(a.position, b.position)
+    let origin = Point(x=canvasWidth / 2, y=canvasHeight / 2)
+    let oldLength = distance(before)
+    let newLength = distance(after)
+    if oldLength >= 8 and newLength >= 8
+      let product = oldLength * newLength
+      let turnCos = (before.x * after.x + before.y * after.y) / product
+      let turnSin = (before.x * after.y - before.y * after.x) / product
+      moveView(difference(oldCenter, origin), difference(newCenter, origin), newLength / oldLength, turnCos, turnSin)
+    else
+      let delta = difference(newCenter, oldCenter)
+      panBy(delta.x, delta.y)
+
+  action applySnapshot(snapshot: Contact[])
+    match snapshot.at(0)
+      case some(a)
+        match snapshot.at(1)
+          case some(b)
+            samplePair(a, b)
+          case none
+            let delta = difference(a.position, a.applied)
+            panBy(delta.x, delta.y)
+      case none
+        gesturePending = false
+
+  action applyGesture
+    gesturePending = false
+    if dragging or contacts.filter(c => contactMoved(c)).length > 0
+      applySnapshot(contacts)
+      contacts = rebaseContacts(contacts)
+      dragging = true
+      lastTap = none
+
+  action tapCanvas(event: PointerEvent)
+    let now = performanceNow()
+    let point = Point(x=event.offsetX, y=event.offsetY)
+    let mouse = event.pointerType == "mouse"
+    let isDouble = match lastTap { case some(previous) => previous.kind == event.pointerType and now - previous.time <= (mouse ? 450 : 340) and lengthSquared(difference(point, previous.position)) <= (mouse ? 64 : 576), case none => false }
+    if isDouble
+      lastTap = none
+      animateZoom(2, difference(point, Point(x=canvasWidth / 2, y=canvasHeight / 2)))
+    else
+      lastTap = some(Tap(kind=event.pointerType, position=point, time=now))
+
+  action finishContact(event: PointerEvent)
+    if event.button == 0 and hasContact(contacts, event.pointerId)
+      let snapshot = placeContact(contacts, event.pointerId, Point(x=event.offsetX, y=event.offsetY))
+      let moved = dragging or snapshot.filter(c => contactMoved(c)).length > 0
+      let remaining = rebaseContacts(snapshot.filter(c => c.id != event.pointerId))
+      if moved
+        applySnapshot(snapshot)
+        lastTap = none
+      else if contacts.length == 1 and performanceNow() - tapStartedAt <= 320
+        tapCanvas(event)
+      else
+        lastTap = none
+      contacts = remaining
+      gesturePending = false
+      dragging = remaining.length > 0 and moved
+
+  action cancelContact(event: PointerEvent)
+    if hasContact(contacts, event.pointerId)
+      let remaining = rebaseContacts(contacts.filter(c => c.id != event.pointerId))
+      if gesturePending and (dragging or contacts.filter(c => contactMoved(c)).length > 0)
+        applySnapshot(contacts)
+      contacts = remaining
+      gesturePending = false
+      lastTap = none
+      dragging = remaining.length > 0 and dragging
+
+  action setPalette(index: number)
+    palette = index
+    paletteOpen = false
+    focus("palette")
+
+  action togglePalette
+    paletteOpen = not paletteOpen
+
+  action closePalette
+    paletteOpen = false
+    focus("palette")
+
+  action shortcuts(key: string, event: KeyboardEvent)
+    if not event.ctrlKey and not event.metaKey and not event.altKey
+      if key == "+" or key == "="
+        zoomAt(1.5, 0, 0)
+        preventDefault()
+      if key == "-" or key == "−"
+        zoomAt(1 / 1.5, 0, 0)
+        preventDefault()
+      if key == "0"
+        resetView()
+        preventDefault()
+      if key == "ArrowLeft"
+        panBy(40, 0)
+        preventDefault()
+      if key == "ArrowRight"
+        panBy(-40, 0)
+        preventDefault()
+      if key == "ArrowUp"
+        panBy(0, 40)
+        preventDefault()
+      if key == "ArrowDown"
+        panBy(0, -40)
+        preventDefault()
+      if key == "Escape" and paletteOpen
+        closePalette()
+
+  action prepareExport
+    if not pending(media) and not saving and canvasWidth > 0
+      cancelInteraction()
+      if colorsPlaying
+        send media = renderLoop(scene, canvasWidth, canvasHeight, colorCycleMs)
+      else
+        send media = capture(scene.study)
+      exportReady = false
+
+  action offerExport
+    if colorsPlaying
+      colorStartedAt = performanceNow()
+      colorStartPhase = colorPhase
+    exportReady = exportResult.error == ""
+
+  action saveExport
+    if exportReady and not saving
+      saving = true
+      saveFile("export-file", exportResult.path, exportResult.filename)
+
+  action exportSaved(name: string)
+    saving = false
+    exportReady = false
+
+  action exportCancelled
+    saving = false
+
+  action dismissExport
+    exportReady = false
+
+  view
+    main display="flex" flex-direction="column" width="100%" height="100%" min-height=0 background-color="#16111e" color="#f2eaf8" font-family="Geist" overflow="hidden" key=shortcuts
+      header class=Header appearance="none" display="flex" flex-direction="row" align-items="center" flex-shrink=0 gap=10
+        row align-items="center" gap=10 flex=1 min-width=0
+          svg class=Mark viewBox="0 0 36 36" flex-shrink=0 aria-hidden=true
+            rect x=0.5 y=0.5 width=35 height=35 rx=9 fill="#251b33" stroke="#4f3a62"
+            path d="M18 6.5C18 13.3 22.7 18 29.5 18C22.7 18 18 22.7 18 29.5C18 22.7 13.3 18 6.5 18C13.3 18 18 13.3 18 6.5Z M18 12.8V23.2 M12.8 18H23.2" fill="none" stroke="#e4bbfc" stroke-width=1.25 stroke-linecap="round" stroke-linejoin="round"
+          text "Orbit Field" role="heading" aria-level=1 class=Brand font-weight=650 letter-spacing=-0.5 white-space="nowrap" color="#f9f0ff"
+        row class=HeaderTools align-items="center" flex-shrink=0
+          button id="palette" testId="palette" class=Tool press=togglePalette aria-label="Color palette" aria-expanded=paletteOpen
+            row align-items="center" gap=8
+              Swatches(dark=activePalette.dark, mid=activePalette.mid, light=activePalette.light)
+              text "Palette" class=WideLabel font-size="0.8125rem" font-weight=530
+              box class=WideLabel
+                Icon(path="M7 10L12 15L17 10", ink="#c4aacf")
+          button class=Tool press=resetView aria-label="Reset view" testId="reset"
+            row align-items="center" gap=7
+              Icon(path="M4 11a8 8 0 1 1 2 6M4 5v6h6", ink="#d4bee3")
+              text "Reset view" class=WideLabel font-size="0.8125rem" font-weight=530
+          button class=Tool press=toggleColors aria-label="Animate colors" aria-pressed=colorsPlaying testId="animate" background-color=(colorsPlaying ? "#39264b" : "transparent")
+            row align-items="center" gap=7
+              Icon(path=(colorsPlaying ? "M9 5v14m6-14v14" : "m8 5 11 7-11 7Z"), ink="#d4bee3")
+              text (colorsPlaying ? "Pause" : "Animate") class=WideLabel font-size="0.8125rem" font-weight=530
+          button class=Tool press=prepareExport aria-label=(colorsPlaying ? "Export video" : "Export PNG") testId="export" disabled=(pending(media) or saving) background-color="#dcc4f2" color="#21152e"
+            row align-items="center" gap=7
+              Icon(path="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5", ink="#261637")
+              text (colorsPlaying ? "Export video" : "Export PNG") class=WideLabel font-size="0.8125rem" font-weight=650 color="#21152e"
+          input id="export-file" display="none" change=exportSaved cancel=exportCancelled
+      column class=Field flex=1 min-height=0 position="relative" overflow="hidden" background-color="#190e2b" border="1px solid #50365f"
+        image "assets/first-frame.png" alt="" aria-hidden=true position="absolute" inset=0 width="100%" height="100%" object-fit="cover"
+        box id="gesture-area" testId="gesture-area" resize=resizeCanvas position="absolute" inset=0 touch-action="none" user-select="none" cursor=(dragging ? "grabbing" : "grab") pointerdown=beginContact pointermove=updateContact pointerup=finishContact pointercancel=cancelContact wheel=wheelZoom
+          if canvasWidth > 0 and canvasHeight > 0
+            canvas surface=fractal(scene, moving) bitmap-width=max(1, round(canvasWidth * bitmapScale)) bitmap-height=max(1, round(canvasHeight * bitmapScale)) position="absolute" inset=0 width="100%" height="100%" pointer-events="none" aria-label=`${selected.title} rendering` role="img" testId="fractal"
+        column class=FieldLabel position="absolute" visibility=(paletteOpen ? "hidden" : "visible") pointer-events="none" gap=3
+          text selected.title testId="study-title" role="heading" aria-level=2 font-family="Instrument Serif" class=FieldTitle line-height=1.4 letter-spacing=-0.4 color="#fff0fa" text-shadow="0 2px 11px #170e24"
+          text (viewport.pointer == "fine" ? "Drag to pan · Double-click to zoom" : "Pinch to zoom and turn · Double-tap to zoom") font-size="0.75rem" color="#f0d8f3" text-shadow="0 1px 6px #170e24"
+        column class=ZoomControls position="absolute" visibility=(paletteOpen ? "hidden" : "visible") top="50%" translate="0px -50%" gap=1 padding=2 border-radius=12 background-color="#1a1227f2" border="1px solid #8d6ba46b"
+          button class=Tool press=zoomAt(1.5, 0, 0) aria-label="Zoom in" testId="zoom-in" disabled=(zoom >= 65536)
+            Icon(path="M12 5v14M5 12h14", ink="#f3e3fe")
+          box height=1 margin-left=7 margin-right=7 background-color="#684d7d" aria-hidden=true
+          button class=Tool press=zoomAt(1 / 1.5, 0, 0) aria-label="Zoom out" testId="zoom-out" disabled=(zoom <= 0.25)
+            Icon(path="M5 12h14", ink="#f3e3fe")
+        row class=Coordinates position="absolute" min-height=34 align-items="center" gap=9 padding-left=10 padding-right=10 border-radius=7 background-color="#1a1227ef" border="1px solid #89679e64" pointer-events="none"
+          Icon(path="M12 3v4m0 10v4M3 12h4m10 0h4M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", ink="#d5b7e8")
+          text (zoom < 100 ? `${formatNumber(centerX, "decimal", 3)}, ${formatNumber(centerY, "decimal", 3)}` : `${formatNumber(centerX, "decimal", 6)}, ${formatNumber(centerY, "decimal", 6)}`) font-family="monospace" font-size="min(0.6875rem, 17px)" color="#f0e3f7" testId="coordinates"
+          box width=1 height=11 background-color="#705480" aria-hidden=true
+          text `${formatNumber(zoom, "decimal", 2)}×` font-family="monospace" font-size="min(0.6875rem, 17px)" color="#f0e3f7" testId="zoom-value"
+        if paletteOpen
+          box position="absolute" inset=0 pointerdown=closePalette aria-hidden=true
+          column position="absolute" top=9 right=9 width="min(calc(100% - 18px), 12.8125rem)" padding=7 gap=3 border-radius=12 background-color="#20182d" border="1px solid #624b76" animation=motion testId="palette-panel"
+            for item, index in palettes key=item.name
+              button class=PaletteRow press=setPalette(index) aria-pressed=(palette == index) testId=`palette-${index}` background-color=(palette == index ? "#3a294b" : "transparent")
+                row align-items="center" gap=10 flex=1 width="100%"
+                  Swatches(dark=item.dark, mid=item.mid, light=item.light)
+                  text item.name flex=1 font-size="0.875rem" text-align="left" font-weight=550
+                  if palette == index
+                    Icon(path="m5 12 4 4 10-10", ink="#eac7fd")
+        if exportReady or pending(media) or (exportResult.error != "")
+          column class=ExportPanel position="absolute" bottom=12 right=12 padding=10 gap=5 border-radius=12 background-color="#241a31" border="1px solid #75578c" animation=motion
+            if pending(media)
+              text "Preparing export…" role="status" padding=8 font-size="0.875rem"
+            else if exportReady
+              row align-items="center" gap=12
+                button class=Tool press=saveExport testId="save-export" disabled=saving background-color="#dcc4f2" padding-left=14 padding-right=14
+                  text (saving ? "Saving…" : (exportResult.video ? "Save MP4" : "Save PNG")) color="#21152e" font-size="0.875rem" font-weight=650
+                button class=Tool press=dismissExport disabled=saving aria-label="Dismiss export"
+                  Icon(path="M6 6l12 12M18 6 6 18", ink="#f3e3fe")
+            else
+              text exportResult.error role="alert" padding=8 font-size="0.875rem"
+      column class=Library flex-shrink=0
+        row align-items="center" justify-content="space-between"
+          text "Fractal library" role="heading" aria-level=2 font-size="0.8125rem" font-weight=600 color="#e9ddf0"
+          if viewport.pointer == "fine"
+            text "Scroll to zoom · 0 to reset" class=WideLabel font-size="0.75rem" color="#bea9cd"
+        scroll class=StripScroll overflow-x="auto" overflow-y="hidden" scrollbar-width="none" width="100%"
+          row class=Strip
+            for study, index in studies key=study.name
+              button class=StudyTile press=selectStudy(index) aria-label=study.name aria-pressed=(selection == index) testId=`study-${index}` border-color=(selection == index ? "#d5abfa" : "#392b46") background-color=(selection == index ? "#352445" : "#20182b")
+                column width="100%" align-items="stretch" gap=5
+                  image study.image alt="" aria-hidden=true width="100%" class=Thumbnail object-fit="cover" border-radius=5
+                  text study.name class=StudyName font-weight=(selection == index ? 650 : 500) color=(selection == index ? "#f5e7fc" : "#decfe8") white-space="nowrap" text-align="center" padding-bottom=2
+
+component Swatches
+  props
+    dark: string
+    mid: string
+    light: string
+  view
+    row width=24 height=15 border-radius=4 overflow="hidden" flex-shrink=0 aria-hidden=true
+      box width=8 height=15 background-color=dark
+      box width=8 height=15 background-color=mid
+      box width=8 height=15 background-color=light
+
+component Icon
+  props
+    path: string
+    ink: string
+  view
+    svg viewBox="0 0 24 24" width=17 height=17 flex-shrink=0 aria-hidden=true
+      path d=path fill="none" stroke=ink stroke-width=1.65 stroke-linecap="round" stroke-linejoin="round"

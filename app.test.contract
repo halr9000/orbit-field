@@ -1,0 +1,44 @@
+test "launch into the Julia set and explore a different family"
+  expect text "study-title" == "Julia set"
+  tap "study-2"
+  expect text "study-title" == "Burning Ship"
+  expect text "coordinates" == "-1.754, -0.035"
+  tap "zoom-in"
+  expect text "zoom-value" == "1.50×"
+  tap "reset"
+  expect text "zoom-value" == "1.00×"
+
+test "open the palette and apply a color scheme"
+  tap "palette"
+  expect tree has "palette-panel"
+  tap "palette-1"
+  expect tree missing "palette-panel"
+  expect text "study-title" == "Julia set"
+
+test "a pinch zooms the canvas and reset restores its starting view" on web
+  tap "gesture-area" pinch 1.5
+  clock settle
+  expect state zoom >= 1.45
+  expect state zoom <= 1.55
+  tap "reset"
+  expect text "zoom-value" == "1.00×"
+
+test "a double click zooms in, and the wheel zooms back out" on web
+  tap "gesture-area" dblclick
+  clock +500
+  expect text "zoom-value" == "2.00×"
+  tap "gesture-area" wheel 0 120
+  clock +500
+  expect text "zoom-value" == "1.54×"
+
+test "color playback advances and pauses without resetting the palette"
+  tap "animate"
+  expect state colorsPlaying == true
+  clock +330
+  expect state colorPhase >= 0.09
+  expect state colorPhase <= 0.12
+  tap "animate"
+  expect state colorsPlaying == false
+  clock +1000
+  expect state colorPhase >= 0.09
+  expect state colorPhase <= 0.12

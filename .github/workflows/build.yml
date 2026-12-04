@@ -1,0 +1,140 @@
+name: Build Orbit Field
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbit-field-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: web
+            runner: ubuntu-24.04
+          - target: android
+            runner: ubuntu-24.04
+          - target: windows
+            runner: windows-2025
+          - target: ios
+            runner: xcode-27
+    defaults:
+      run:
+        shell: bash
+    env:
+      EXACT_FEEDBACK: "0"
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      EXACT_BUILD_NUMBER: ${{ github.run_number }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Check out the pinned Exact SDK
+        run: |
+          revision="$(tr -d '\r\n' < exact-revision.txt)"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          sdk="$RUNNER_TEMP/orbit-field-exact"
+          git init "$sdk"
+          git -C "$sdk" remote add origin https://github.com/expo/exact.git
+          git -C "$sdk" fetch --depth 1 origin "$revision"
+          git -C "$sdk" checkout --detach FETCH_HEAD
+          export SDK_DIR="$sdk"
+          bun -e 'import { realpathSync } from "node:fs"; import { sep } from "node:path"; console.log("EXACT=" + realpathSync(process.env.SDK_DIR).split(sep).join("/"))' >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/hermes-lean-sys
+          key: orbit-field-${{ matrix.target }}-${{ runner.arch }}-${{ hashFiles('exact-revision.txt') }}
+
+      - name: Install Exact dependencies
+        run: |
+          cd "$EXACT"
+          rustup show active-toolchain || rustup toolchain install
+          bun install --frozen-lockfile
+          cargo fetch --locked
+
+      - name: Build and test web
+        if: matrix.target == 'web'
+        run: |
+          rustup toolchain install nightly-2026-08-21 --profile minimal --component rust-src --component llvm-tools
+          bun "$EXACT/node_modules/playwright-core/cli.js" install --with-deps chromium chromium-headless-shell
+          bun exact.mjs web-build --out dist
+          bun exact.mjs test web
+
+      - name: Install Java
+        if: matrix.target == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build Android APK
+        if: matrix.target == 'android'
+        run: |
+          sdkmanager --licenses < <(yes) > /dev/null
+          sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;29.0.14206865"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          (
+            cd "$EXACT"
+            rustup target add aarch64-linux-android x86_64-linux-android
+            cargo run --locked --manifest-path vendor/ibex/crates/hermes-lean-sys-installer/Cargo.toml -- \
+              --target x86_64-unknown-linux-gnu --target aarch64-linux-android --target x86_64-linux-android
+          )
+          mkdir -p artifacts
+          bun exact.mjs android --release --no-install --abis arm64-v8a,x86_64 --json > "$RUNNER_TEMP/android.json"
+          bun scripts/stage-artifact.ts "$RUNNER_TEMP/android.json" artifacts/orbit-field.apk
+
+      - name: Build Windows app
+        if: matrix.target == 'windows'
+        run: |
+          (
+            cd "$EXACT"
+            cargo run --locked --manifest-path vendor/ibex/crates/hermes-lean-sys-installer/Cargo.toml -- \
+              --target x86_64-pc-windows-msvc
+          )
+          bun exact.mjs windows --release --out dist-windows
+
+      - name: Build iPhone and iPad app
+        if: matrix.target == 'ios'
+        run: |
+          (
+            cd "$EXACT"
+            bun -e 'import {xcodeRefusal} from "./host/apple/devices.mjs"; const reason = xcodeRefusal("iphonesimulator"); if (reason) { console.error(reason); process.exit(1); }'
+            rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+            cargo run --locked --manifest-path vendor/ibex/crates/hermes-lean-sys-installer/Cargo.toml -- \
+              --target aarch64-apple-ios --target aarch64-apple-ios-sim
+          )
+          mkdir -p artifacts
+          bun exact.mjs ios --no-install --json > "$RUNNER_TEMP/ios.json"
+          bundle="$(bun scripts/stage-artifact.ts "$RUNNER_TEMP/ios.json")"
+          ditto -c -k --keepParent "$bundle" artifacts/orbit-field-ios-simulator.zip
+          bun exact.mjs ios --device --unsigned --archive artifacts/orbit-field-ios-unsigned.ipa
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-field-${{ matrix.target }}
+          path: |
+            dist/
+            dist-windows/
+            artifacts/
+          if-no-files-found: error
